@@ -6,10 +6,23 @@ Built with **Vite + Phaser 3**. Deployed on **Vercel**.
 
 ## Controls
 
+**Keyboard**
+
 - **← / →** — move
 - **Space / ↑** — jump
 - **X** — punch
 - **R** — restart level
+
+**Gamepad** (Bluetooth or USB — Xbox, PlayStation, 8BitDo, etc.)
+
+- **Left stick / D-pad** — move
+- **A / Cross** (button 0) — jump
+- **X / Square** (button 2) — punch
+- **Start** (button 9) — restart level
+
+The browser only registers a gamepad after you press a button on it once — so if nothing happens, click the game window and tap any controller button. A green "🎮" badge appears in the top-right when a controller is detected.
+
+For Bluetooth controllers, pair them at the OS level first (macOS: System Settings → Bluetooth → pair). Once paired, Chrome / Safari / Firefox expose them through the standard Web Gamepad API automatically.
 
 ## Run locally
 

@@ -10,6 +10,9 @@ const config = {
   width: 960,
   height: 540,
   pixelArt: true,
+  input: {
+    gamepad: true
+  },
   physics: {
     default: 'arcade',
     arcade: {

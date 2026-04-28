@@ -75,6 +75,22 @@ export class GameScene extends Phaser.Scene {
     this.keyPunch = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.X);
     this.keyRestart = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.R);
 
+    // gamepad — Phaser exposes any HID/Bluetooth gamepad once the user
+    // presses a button on it. We track previous-frame button state so we
+    // can detect "just pressed" edges for jump / punch / restart.
+    this.padPrev = { jump: false, punch: false, restart: false };
+    if (this.input.gamepad) {
+      this.input.gamepad.on('connected', (pad) => {
+        this.events.emit('hud-update', { gamepad: pad.id || 'connected' });
+      });
+      this.input.gamepad.on('disconnected', () => {
+        this.events.emit('hud-update', { gamepad: null });
+      });
+      // if a pad was already connected before this scene started
+      const existing = this.input.gamepad.getPad(0);
+      if (existing) this.events.emit('hud-update', { gamepad: existing.id || 'connected' });
+    }
+
     // emit initial HUD state
     this.events.emit('hud-update', {
       playerHp: this.player.hp,
@@ -203,35 +219,74 @@ export class GameScene extends Phaser.Scene {
     this.boss.body.setMass(5);
   }
 
+  readGamepad() {
+    // Returns { left, right, jump, jumpJust, punch, punchJust, restartJust }
+    // by combining the first connected gamepad's stick + dpad + buttons.
+    const out = {
+      left: false, right: false,
+      jump: false, jumpJust: false,
+      punch: false, punchJust: false,
+      restartJust: false
+    };
+    const pad = this.input.gamepad && this.input.gamepad.getPad(0);
+    if (!pad) return out;
+    const DEAD = 0.25;
+    const lx = (pad.leftStick && pad.leftStick.x) || 0;
+    if (lx < -DEAD || pad.left) out.left = true;
+    if (lx > DEAD || pad.right) out.right = true;
+    // A/cross = jump (button 0). B/circle (1) also accepted for southpaw.
+    const jump = !!(pad.A || (pad.buttons[0] && pad.buttons[0].pressed));
+    // X/square = punch (button 2). Y/triangle (3) also accepted.
+    const punch = !!(pad.X || (pad.buttons[2] && pad.buttons[2].pressed));
+    // Start (button 9) = restart.
+    const restart = !!(pad.buttons[9] && pad.buttons[9].pressed);
+
+    out.jump = jump;
+    out.jumpJust = jump && !this.padPrev.jump;
+    out.punch = punch;
+    out.punchJust = punch && !this.padPrev.punch;
+    out.restartJust = restart && !this.padPrev.restart;
+
+    this.padPrev.jump = jump;
+    this.padPrev.punch = punch;
+    this.padPrev.restart = restart;
+    return out;
+  }
+
   update(_time, delta) {
-    if (this.keyRestart.isDown) {
+    const pad = this.readGamepad();
+
+    if (this.keyRestart.isDown || pad.restartJust) {
       this.scene.restart();
       return;
     }
     if (this.player.dead) return;
 
-    // -------- player movement
+    // -------- player movement (keyboard OR gamepad)
     const onGround = this.player.body.blocked.down || this.player.body.touching.down;
     let vx = 0;
-    if (this.cursors.left.isDown) {
+    if (this.cursors.left.isDown || pad.left) {
       vx = -PLAYER_SPEED;
       this.player.facing = -1;
       this.player.flipX = true;
-    } else if (this.cursors.right.isDown) {
+    } else if (this.cursors.right.isDown || pad.right) {
       vx = PLAYER_SPEED;
       this.player.facing = 1;
       this.player.flipX = false;
     }
     this.player.setVelocityX(vx);
 
-    if ((Phaser.Input.Keyboard.JustDown(this.keyJump) ||
-         Phaser.Input.Keyboard.JustDown(this.cursors.up)) && onGround) {
+    const jumpJust = Phaser.Input.Keyboard.JustDown(this.keyJump) ||
+                     Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
+                     pad.jumpJust;
+    if (jumpJust && onGround) {
       this.player.setVelocityY(-PLAYER_JUMP);
     }
 
     // -------- punch
     this.player.punchCooldown = Math.max(0, this.player.punchCooldown - delta);
-    if (Phaser.Input.Keyboard.JustDown(this.keyPunch) && this.player.punchCooldown === 0) {
+    const punchJust = Phaser.Input.Keyboard.JustDown(this.keyPunch) || pad.punchJust;
+    if (punchJust && this.player.punchCooldown === 0) {
       this.doPunch();
     }
     if (this.fist.active) {

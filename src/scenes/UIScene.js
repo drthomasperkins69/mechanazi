@@ -38,7 +38,14 @@ export class UIScene extends Phaser.Scene {
       strokeThickness: 3
     }).setOrigin(0.5, 0.5).setVisible(false);
 
+    this.padIndicator = this.add.text(this.scale.width - 12, 14, '', {
+      fontFamily: 'Arial, sans-serif',
+      fontSize: '11px',
+      color: '#9af29a'
+    }).setOrigin(1, 0);
+
     const game = this.scene.get('GameScene');
+    this.gamepadId = null;
     game.events.on('hud-update', (data) => {
       if (data.playerHp !== undefined) this.playerHp = data.playerHp;
       if (data.playerMax !== undefined) this.playerMax = data.playerMax;
@@ -46,6 +53,7 @@ export class UIScene extends Phaser.Scene {
       if (data.bossMax !== undefined) this.bossMax = data.bossMax;
       if (data.bossActive !== undefined) this.bossActive = data.bossActive;
       if (data.message !== undefined) this.message = data.message;
+      if (data.gamepad !== undefined) this.gamepadId = data.gamepad;
       this.redraw();
     });
 
@@ -85,5 +93,13 @@ export class UIScene extends Phaser.Scene {
     }
 
     this.messageText.setText(this.message || '');
+
+    if (this.gamepadId) {
+      // Trim long names like "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)"
+      const short = String(this.gamepadId).split('(')[0].trim().slice(0, 28) || 'Gamepad';
+      this.padIndicator.setText('🎮 ' + short);
+    } else {
+      this.padIndicator.setText('');
+    }
   }
 }
